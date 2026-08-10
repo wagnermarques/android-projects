@@ -4,25 +4,23 @@ Android Device Admin CLI & Interactive Dashboard
 Automate Android administration tasks via ADB.
 """
 
-import os
 import sys
+
 import click
-from rich.console import Console
+from rich.prompt import Prompt
 from rich.table import Table
-from rich.panel import Panel
-from rich.prompt import Prompt, Confirm
 
 from src.core.adb_client import ADBManager
 from src.core.device import AndroidDevice
-from src.modules.battery import BatteryModule
-from src.modules.storage import StorageModule
 from src.modules.app_manager import AppManagerModule
-from src.modules.security import SecurityModule
 from src.modules.backup import BackupModule
-from src.modules.ui_control import UIControlModule
+from src.modules.battery import BatteryModule
 from src.modules.permissions import PermissionsModule
 from src.modules.screen_mirror import ScreenMirrorModule
-from src.utils.logger import console, logger, print_header
+from src.modules.security import SecurityModule
+from src.modules.storage import StorageModule
+from src.modules.ui_control import UIControlModule
+from src.utils.logger import console, print_header
 
 adb_mgr = ADBManager()
 
@@ -32,7 +30,9 @@ def select_device(serial: str = None) -> str:
     devices = adb_mgr.list_devices()
     if not devices:
         console.print("[bold red]No connected Android devices detected![/bold red]")
-        console.print("Please check:\n 1. USB cable connection or Wi-Fi debugging IP\n 2. Developer Options -> USB Debugging is ON\n 3. Accept 'Allow USB Debugging' prompt on device screen.")
+        console.print(
+            "Please check:\n 1. USB cable connection or Wi-Fi debugging IP\n 2. Developer Options -> USB Debugging is ON\n 3. Accept 'Allow USB Debugging' prompt on device screen."
+        )
         sys.exit(1)
 
     if serial:
@@ -63,7 +63,10 @@ def cli(ctx, serial):
 
 def interactive_dashboard(serial_arg: str = None):
     """Interactive CLI menu and system overview."""
-    print_header("🤖 Android Device Administration Suite", "Automated device management, screen mirror, notifications & permission policies")
+    print_header(
+        "🤖 Android Device Administration Suite",
+        "Automated device management, screen mirror, notifications & permission policies",
+    )
 
     serial = select_device(serial_arg)
     dev = AndroidDevice(serial, adb_mgr)
@@ -121,24 +124,34 @@ def interactive_dashboard(serial_arg: str = None):
 
 @cli.command("mirror")
 @click.option("--serial", "-s")
+@click.option("--web", is_flag=True, help="Launch built-in web browser mirror fallback.")
 @click.option("--fullscreen", "-f", is_flag=True, help="Launch in fullscreen mode for presentations.")
-@click.option("--touches/--no-touches", "-t", default=True, help="Show physical touch indicators (Great for tutorials).")
+@click.option(
+    "--touches/--no-touches", "-t", default=True, help="Show physical touch indicators (Great for tutorials)."
+)
 @click.option("--stay-awake/--no-stay-awake", default=True, help="Keep device screen awake while mirroring.")
 @click.option("--always-on-top", "-a", is_flag=True, help="Keep scrcpy window always on top.")
 @click.option("--turn-off-screen", is_flag=True, help="Turn off phone physical display while mirroring to PC.")
 @click.option("--record", "-r", help="Record session video to MP4 file path.")
-def mirror_cmd(serial, fullscreen, touches, stay_awake, always_on_top, turn_off_screen, record):
-    """Open screen mirror (scrcpy) for classroom tutorials and remote desktop control."""
+def mirror_cmd(serial, web, fullscreen, touches, stay_awake, always_on_top, turn_off_screen, record):
+    """Open screen mirror (scrcpy or web browser fallback) for tutorials & desktop control."""
     target_serial = select_device(serial)
     sm = ScreenMirrorModule(adb_mgr, target_serial)
-    ok, msg = sm.launch_mirror(
-        fullscreen=fullscreen,
-        show_touches=touches,
-        stay_awake=stay_awake,
-        always_on_top=always_on_top,
-        turn_screen_off=turn_off_screen,
-        record_file=record,
-    )
+    if web or not sm.is_scrcpy_installed():
+        if not web:
+            console.print("[bold red]scrcpy binary is not found in your system PATH.[/bold red]")
+            console.print(sm.get_install_instructions())
+            console.print("[cyan]Falling back to Built-in Web Mirror...[/cyan]")
+        ok, msg = sm.launch_web_mirror()
+    else:
+        ok, msg = sm.launch_mirror(
+            fullscreen=fullscreen,
+            show_touches=touches,
+            stay_awake=stay_awake,
+            always_on_top=always_on_top,
+            turn_screen_off=turn_off_screen,
+            record_file=record,
+        )
     if ok:
         console.print(f"[bold green]✓ {msg}[/bold green]")
     else:
@@ -148,19 +161,34 @@ def mirror_cmd(serial, fullscreen, touches, stay_awake, always_on_top, turn_off_
 def show_mirror_menu(serial: str):
     sm = ScreenMirrorModule(adb_mgr, serial)
     if not sm.is_scrcpy_installed():
-        console.print("[bold red]scrcpy binary is not found in your system PATH.[/bold red]")
-        console.print("To install scrcpy on Fedora Linux, run:\n [bold cyan]sudo dnf install scrcpy[/bold cyan]\n")
+        console.print("\n[bold red]⚠️ scrcpy binary is not found in your system PATH.[/bold red]")
+        console.print(Panel(sm.get_install_instructions(), title="Installation Guide (Fedora Linux)", border_style="yellow"))
+        console.print("\n[bold cyan]Screen Mirror Options:[/bold cyan]")
+        console.print(" 1. 🌐 Launch Built-in Web Browser Screen Mirror (Interactive HTML Viewer)")
+        console.print(" 0. 🔙 Back to Main Menu")
+
+        choice = Prompt.ask("Choice", choices=["0", "1"])
+        if choice == "1":
+            ok, msg = sm.launch_web_mirror()
+            if ok:
+                console.print(f"[bold green]✓ {msg}[/bold green]")
+            else:
+                console.print(f"[bold red]✗ {msg}[/bold red]")
         return
 
-    console.print("\n[bold cyan]Screen Mirroring Presets (scrcpy):[/bold cyan]")
-    console.print(" 1. Standard Tutorial Mode (Show Touches + Stay Awake)")
-    console.print(" 2. Classroom Presentation Mode (Fullscreen + Show Touches)")
-    console.print(" 3. Desktop Docked Mode (Always-On-Top Window)")
-    console.print(" 4. Record Classroom Tutorial Session to File")
-    
-    choice = Prompt.ask("Choice", choices=["1", "2", "3", "4"])
-    
-    if choice == "1":
+    console.print("\n[bold cyan]Screen Mirroring Options:[/bold cyan]")
+    console.print(" 1. Standard Tutorial Mode (scrcpy: Show Touches + Stay Awake)")
+    console.print(" 2. Classroom Presentation Mode (scrcpy: Fullscreen + Show Touches)")
+    console.print(" 3. Desktop Docked Mode (scrcpy: Always-On-Top Window)")
+    console.print(" 4. Record Classroom Tutorial Session to File (scrcpy)")
+    console.print(" 5. 🌐 Built-in Web Browser Screen Mirror (Interactive HTML Viewer)")
+    console.print(" 0. 🔙 Back to Main Menu")
+
+    choice = Prompt.ask("Choice", choices=["0", "1", "2", "3", "4", "5"])
+
+    if choice == "0":
+        return
+    elif choice == "1":
         ok, msg = sm.launch_mirror(show_touches=True, stay_awake=True)
     elif choice == "2":
         ok, msg = sm.launch_mirror(fullscreen=True, show_touches=True, stay_awake=True)
@@ -169,6 +197,8 @@ def show_mirror_menu(serial: str):
     elif choice == "4":
         rec_path = Prompt.ask("Enter output video filename", default="./backups/tutorial_recording.mp4")
         ok, msg = sm.launch_mirror(show_touches=True, stay_awake=True, record_file=rec_path)
+    elif choice == "5":
+        ok, msg = sm.launch_web_mirror()
 
     if ok:
         console.print(f"[bold green]✓ {msg}[/bold green]")
@@ -284,7 +314,9 @@ def notifications_cmd(action, app_query, serial):
         console.print(f"[bold green]✓ {msg}[/bold green]")
     elif action == "status":
         status = pm.get_notification_status(target_package)
-        console.print(f"[bold cyan]Notification Status for '{target_package}':[/bold cyan] [bold yellow]{status}[/bold yellow]")
+        console.print(
+            f"[bold cyan]Notification Status for '{target_package}':[/bold cyan] [bold yellow]{status}[/bold yellow]"
+        )
 
 
 def show_notification_menu(serial: str):
@@ -293,15 +325,15 @@ def show_notification_menu(serial: str):
     console.print(" 1. Block Notifications (e.g., Minha Claro, YouTube)")
     console.print(" 2. Enable Notifications")
     console.print(" 3. Check Notification Status")
-    
+
     choice = Prompt.ask("Action", choices=["1", "2", "3"])
     query = Prompt.ask("Enter app name or keyword (e.g., claro, youtube, whatsapp)")
-    
+
     matches = pm.search_package(query)
     if not matches:
         console.print(f"[bold red]No packages found matching '{query}'.[/bold red]")
         return
-    
+
     if len(matches) > 1:
         console.print("[cyan]Select target package:[/cyan]")
         for idx, pkg in enumerate(matches):
@@ -319,7 +351,9 @@ def show_notification_menu(serial: str):
         console.print(f"[bold green]✓ {msg}[/bold green]")
     elif choice == "3":
         status = pm.get_notification_status(selected_pkg)
-        console.print(f"[bold cyan]Notification Status for '{selected_pkg}':[/bold cyan] [bold yellow]{status}[/bold yellow]")
+        console.print(
+            f"[bold cyan]Notification Status for '{selected_pkg}':[/bold cyan] [bold yellow]{status}[/bold yellow]"
+        )
 
 
 @cli.command("permissions")
@@ -347,13 +381,17 @@ def permissions_cmd(action, app_query, permission, serial):
         console.print(table)
     elif action == "grant":
         if not permission:
-            console.print("[bold red]Please specify permission name (e.g. camera, location_fine, notifications).[/bold red]")
+            console.print(
+                "[bold red]Please specify permission name (e.g. camera, location_fine, notifications).[/bold red]"
+            )
             sys.exit(1)
         ok, msg = pm.grant_permission(target_package, permission)
         console.print(f"[{'green' if ok else 'red'}]{msg or 'Permission granted.'}[/]")
     elif action == "revoke":
         if not permission:
-            console.print("[bold red]Please specify permission name (e.g. camera, location_fine, notifications).[/bold red]")
+            console.print(
+                "[bold red]Please specify permission name (e.g. camera, location_fine, notifications).[/bold red]"
+            )
             sys.exit(1)
         ok, msg = pm.revoke_permission(target_package, permission)
         console.print(f"[{'green' if ok else 'red'}]{msg or 'Permission revoked.'}[/]")
@@ -376,12 +414,12 @@ def show_permission_menu(serial: str):
 
     choice = Prompt.ask("Action", choices=["1", "2", "3", "4", "5"])
     query = Prompt.ask("Enter app name or keyword (e.g., claro, youtube, instagram)")
-    
+
     matches = pm.search_package(query)
     if not matches:
         console.print(f"[bold red]No packages found matching '{query}'.[/bold red]")
         return
-    
+
     if len(matches) > 1:
         console.print("[cyan]Select target package:[/cyan]")
         for idx, pkg in enumerate(matches):
@@ -438,7 +476,7 @@ def show_app_menu(serial: str):
     console.print(" 3. Force Stop an App")
     console.print(" 4. Clear App Cache/Data")
     console.print(" 5. Extract App APK to PC")
-    
+
     sub = Prompt.ask("Choice", choices=["1", "2", "3", "4", "5"])
     if sub in ["1", "2"]:
         pkgs = app_mgr.list_packages("third-party" if sub == "1" else "system")

@@ -2,23 +2,24 @@
 Security audit and device owner policy status module.
 """
 
-from typing import Dict, Optional
 from src.core.adb_client import ADBManager
 
 
 class SecurityModule:
     """Performs security audits, verifies lock screen state, developer options, and admin policies."""
 
-    def __init__(self, adb_manager: ADBManager, serial: Optional[str] = None):
+    def __init__(self, adb_manager: ADBManager, serial: str | None = None):
         self.adb = adb_manager
         self.serial = serial
 
-    def run_security_audit(self) -> Dict[str, str]:
+    def run_security_audit(self) -> dict[str, str]:
         """Audit security settings across system properties, settings db, and dpm."""
         audit_results = {}
 
         # Check screen lock / display state
-        ok, screen_out = self.adb.execute_shell("dumpsys display | grep -E 'mScreenState|mPowerState'", serial=self.serial)
+        ok, screen_out = self.adb.execute_shell(
+            "dumpsys display | grep -E 'mScreenState|mPowerState'", serial=self.serial
+        )
         audit_results["screen_state"] = screen_out.strip() if ok else "Unknown"
 
         # Check ADB debugging state

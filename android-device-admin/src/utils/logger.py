@@ -3,12 +3,14 @@ Logger utility powered by Rich for styled output and consistent formatting.
 """
 
 import logging
+
 from rich.console import Console
 from rich.logging import RichHandler
 from rich.panel import Panel
 from rich.text import Text
 
 console = Console()
+
 
 def setup_logger(name: str = "AndroidAdmin", level: int = logging.INFO) -> logging.Logger:
     logger = logging.getLogger(name)
@@ -20,7 +22,9 @@ def setup_logger(name: str = "AndroidAdmin", level: int = logging.INFO) -> loggi
         logger.setLevel(level)
     return logger
 
+
 logger = setup_logger()
+
 
 def print_header(title: str, subtitle: str = ""):
     grid = Text()

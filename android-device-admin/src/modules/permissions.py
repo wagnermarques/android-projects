@@ -3,7 +3,6 @@ App permissions & notification control module.
 Allows blocking/allowing notifications, granting/revoking runtime permissions, and appops restriction.
 """
 
-from typing import Dict, List, Optional, Tuple
 from src.core.adb_client import ADBManager
 
 
@@ -31,11 +30,11 @@ class PermissionsModule:
         "notifications_appop": "POST_NOTIFICATION",
     }
 
-    def __init__(self, adb_manager: ADBManager, serial: Optional[str] = None):
+    def __init__(self, adb_manager: ADBManager, serial: str | None = None):
         self.adb = adb_manager
         self.serial = serial
 
-    def search_package(self, keyword: str) -> List[str]:
+    def search_package(self, keyword: str) -> list[str]:
         """Search for installed packages matching a keyword (case-insensitive)."""
         success, output = self.adb.execute_shell("pm list packages", serial=self.serial)
         if not success or not output:
@@ -51,15 +50,17 @@ class PermissionsModule:
                     matches.append(pkg)
         return sorted(matches)
 
-    def block_notifications(self, package_name: str) -> Tuple[bool, str]:
+    def block_notifications(self, package_name: str) -> tuple[bool, str]:
         """
         Block all notifications for a given package.
         Uses multiple Android subsystems (cmd notification, appops, pm revoke) to guarantee blocking.
         """
         results = []
-        
+
         # 1. Using cmd notification
-        ok1, out1 = self.adb.execute_shell(f"cmd notification set_notifications_enabled {package_name} false", serial=self.serial)
+        ok1, out1 = self.adb.execute_shell(
+            f"cmd notification set_notifications_enabled {package_name} false", serial=self.serial
+        )
         if not ok1 or "Error" in out1:
             self.adb.execute_shell(f"cmd notification set_notifications_enabled {package_name} 0", serial=self.serial)
         results.append("cmd notification disabled")
@@ -74,7 +75,7 @@ class PermissionsModule:
 
         return True, f"Notifications completely BLOCKED for '{package_name}'."
 
-    def enable_notifications(self, package_name: str) -> Tuple[bool, str]:
+    def enable_notifications(self, package_name: str) -> tuple[bool, str]:
         """Enable notifications for a given package."""
         self.adb.execute_shell(f"cmd notification set_notifications_enabled {package_name} true", serial=self.serial)
         self.adb.execute_shell(f"appops set {package_name} POST_NOTIFICATION allow", serial=self.serial)
@@ -83,7 +84,9 @@ class PermissionsModule:
 
     def get_notification_status(self, package_name: str) -> str:
         """Check if notifications are currently enabled or blocked for a package."""
-        ok, out = self.adb.execute_shell(f"cmd notification get_notifications_enabled {package_name}", serial=self.serial)
+        ok, out = self.adb.execute_shell(
+            f"cmd notification get_notifications_enabled {package_name}", serial=self.serial
+        )
         if ok and out:
             if "true" in out.lower() or "1" in out:
                 return "Enabled"
@@ -99,17 +102,17 @@ class PermissionsModule:
 
         return "Unknown / Default"
 
-    def grant_permission(self, package_name: str, permission_key_or_name: str) -> Tuple[bool, str]:
+    def grant_permission(self, package_name: str, permission_key_or_name: str) -> tuple[bool, str]:
         """Grant runtime permission to an app."""
         perm = self.COMMON_PERMISSIONS.get(permission_key_or_name.lower(), permission_key_or_name)
         return self.adb.execute_shell(f"pm grant {package_name} {perm}", serial=self.serial)
 
-    def revoke_permission(self, package_name: str, permission_key_or_name: str) -> Tuple[bool, str]:
+    def revoke_permission(self, package_name: str, permission_key_or_name: str) -> tuple[bool, str]:
         """Revoke runtime permission from an app."""
         perm = self.COMMON_PERMISSIONS.get(permission_key_or_name.lower(), permission_key_or_name)
         return self.adb.execute_shell(f"pm revoke {package_name} {perm}", serial=self.serial)
 
-    def set_appop(self, package_name: str, op_name: str, mode: str = "ignore") -> Tuple[bool, str]:
+    def set_appop(self, package_name: str, op_name: str, mode: str = "ignore") -> tuple[bool, str]:
         """
         Set AppOp mode (allow, ignore, deny, default).
         Common Ops: POST_NOTIFICATION, SYSTEM_ALERT_WINDOW, WRITE_SETTINGS, RUN_IN_BACKGROUND
@@ -117,14 +120,13 @@ class PermissionsModule:
         op = self.SPECIAL_APPOPS.get(op_name.lower(), op_name)
         return self.adb.execute_shell(f"appops set {package_name} {op} {mode}", serial=self.serial)
 
-    def list_granted_permissions(self, package_name: str) -> List[str]:
+    def list_granted_permissions(self, package_name: str) -> list[str]:
         """Inspect granted permissions for a package using dumpsys package."""
         success, output = self.adb.execute_shell(f"dumpsys package {package_name}", serial=self.serial)
         if not success:
             return []
 
         granted = []
-        in_granted_section = False
         for line in output.split("\n"):
             line_str = line.strip()
             if "granted=true" in line_str:

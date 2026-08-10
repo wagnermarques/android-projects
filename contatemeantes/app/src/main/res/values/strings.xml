@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">ContateMeAntes</string>
+    <string name="counter_format">Cliques: %1$d</string>
+    <string name="button_label">Clique aqui</string>
+
+    <!-- Tela de login -->
+    <string name="login_title">Entrar</string>
+    <string name="login_subtitle">Exemplo de MVVM com Jetpack Compose</string>
+    <string name="login_email_label">E-mail</string>
+    <string name="login_password_label">Senha</string>
+    <string name="login_button">Entrar</string>
+    <string name="login_hint">Teste com professor@fzlsoft.com / 123456</string>
+
+    <!-- Mensagens de erro (o ViewModel devolve o ID, a tela resolve o texto) -->
+    <string name="login_error_email_empty">Informe o e-mail</string>
+    <string name="login_error_email_invalid">E-mail inválido</string>
+    <string name="login_error_password_empty">Informe a senha</string>
+    <string name="login_error_password_short">A senha precisa de pelo menos 6 caracteres</string>
+    <string name="login_error_invalid">E-mail ou senha incorretos</string>
+    <string name="login_error_network">Falha de conexão. Tente de novo.</string>
+
+    <!-- Tela principal -->
+    <string name="main_welcome">Olá, %1$s!</string>
+</resources>

@@ -4,7 +4,7 @@ Backup and log export module for media, documents, APKs, and system logcat logs.
 
 import os
 from datetime import datetime
-from typing import Optional, Tuple
+
 from src.core.adb_client import ADBManager
 from src.modules.app_manager import AppManagerModule
 
@@ -12,23 +12,23 @@ from src.modules.app_manager import AppManagerModule
 class BackupModule:
     """Manages file backups, media extraction, and log collection."""
 
-    def __init__(self, adb_manager: ADBManager, serial: Optional[str] = None):
+    def __init__(self, adb_manager: ADBManager, serial: str | None = None):
         self.adb = adb_manager
         self.serial = serial
 
-    def backup_photos(self, destination_dir: str) -> Tuple[bool, str]:
+    def backup_photos(self, destination_dir: str) -> tuple[bool, str]:
         """Pull camera photos from /sdcard/DCIM/Camera to local PC."""
         target_dir = os.path.join(destination_dir, "DCIM_Camera")
         os.makedirs(target_dir, exist_ok=True)
         return self.adb.pull_file("/sdcard/DCIM/Camera", target_dir, serial=self.serial)
 
-    def backup_documents(self, destination_dir: str) -> Tuple[bool, str]:
+    def backup_documents(self, destination_dir: str) -> tuple[bool, str]:
         """Pull Documents directory from /sdcard/Documents to local PC."""
         target_dir = os.path.join(destination_dir, "Documents")
         os.makedirs(target_dir, exist_ok=True)
         return self.adb.pull_file("/sdcard/Documents", target_dir, serial=self.serial)
 
-    def dump_system_logcat(self, destination_dir: str) -> Tuple[bool, str]:
+    def dump_system_logcat(self, destination_dir: str) -> tuple[bool, str]:
         """Export current logcat buffer to a timestamped file."""
         os.makedirs(destination_dir, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -42,7 +42,7 @@ class BackupModule:
         else:
             return False, logs
 
-    def backup_all_third_party_apks(self, destination_dir: str) -> Tuple[bool, str]:
+    def backup_all_third_party_apks(self, destination_dir: str) -> tuple[bool, str]:
         """Backup all installed 3rd-party applications' APK files."""
         app_mgr = AppManagerModule(self.adb, serial=self.serial)
         packages = app_mgr.list_packages(filter_type="third-party")

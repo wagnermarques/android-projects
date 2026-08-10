@@ -1,0 +1,5 @@
+<resources>
+    <!-- Only the Activity window is styled here; everything inside the window
+         is themed by ContateMeAntesTheme in ui/theme/Theme.kt. -->
+    <style name="Theme.ContateMeAntes" parent="Theme.Material3.DayNight.NoActionBar" />
+</resources>

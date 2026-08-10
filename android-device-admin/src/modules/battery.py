@@ -2,18 +2,17 @@
 Battery monitoring and diagnostics module using dumpsys battery.
 """
 
-from typing import Dict, Optional
 from src.core.adb_client import ADBManager
 
 
 class BatteryModule:
     """Retrieves detailed battery status, health, temperature, and charging state."""
 
-    def __init__(self, adb_manager: ADBManager, serial: Optional[str] = None):
+    def __init__(self, adb_manager: ADBManager, serial: str | None = None):
         self.adb = adb_manager
         self.serial = serial
 
-    def get_battery_info(self) -> Dict[str, str]:
+    def get_battery_info(self) -> dict[str, str]:
         """Parses `dumpsys battery` output into structured dictionary."""
         success, output = self.adb.execute_shell("dumpsys battery", serial=self.serial)
         if not success:
@@ -49,7 +48,7 @@ class BatteryModule:
             "4": "Dead",
             "5": "Over Voltage",
             "6": "Unspecified Failure",
-            "7": "Cold"
+            "7": "Cold",
         }
         data["health_status"] = health_codes.get(data.get("health", ""), "Unknown")
 

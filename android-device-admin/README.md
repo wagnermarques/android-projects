@@ -28,6 +28,12 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Or, using the Makefile (creates the venv and installs runtime + dev deps):
+
+```bash
+make install
+```
+
 ---
 
 ## 🖥️ Usage
@@ -102,12 +108,44 @@ To connect your phone over Wi-Fi without needing a USB cable:
 
 ---
 
+## 🧪 Development
+
+All development tasks go through the `Makefile`. Run `make` (or `make help`) to
+list them:
+
+```bash
+make install    # create ./venv and install runtime + dev dependencies
+make test       # run the unit test suite (pytest)
+make lint       # ruff check + format check, writes nothing
+make format     # auto-fix lint findings and format the code
+make coverage   # test suite + coverage report for src/
+make check      # lint + test — what CI should run
+make run        # launch the interactive CLI
+make clean      # remove __pycache__ and tool caches
+```
+
+The tests never touch a real device: every module talks to the phone only
+through `ADBManager`, so `tests/conftest.py` swaps in a `FakeADB` that records
+the adb commands each module builds and returns scripted output. That means the
+suite runs in well under a second, with no phone plugged in and no adb server.
+
+Lint/format rules live in `pyproject.toml` (ruff: pycodestyle, pyflakes, import
+sorting, bugbear, pyupgrade, simplify).
+
+---
+
 ## 📁 Project Structure
 
 ```
 android-device-admin/
 ├── main.py                  # CLI and interactive dashboard entrypoint
+├── Makefile                 # test / lint / format / run tasks
+├── pyproject.toml           # pytest, coverage and ruff configuration
 ├── requirements.txt         # Dependencies (rich, click, pure-python-adb)
+├── requirements-dev.txt     # + pytest, pytest-cov, ruff
+├── tests/                   # unit tests (no device required)
+│   ├── conftest.py          # FakeADB fixture used by every test module
+│   └── test_*.py
 └── src/
     ├── core/                # ADB wrapper and device abstractions
     │   ├── adb_client.py
@@ -116,6 +154,8 @@ android-device-admin/
     │   ├── app_manager.py   # App listing, APK extraction, force stop
     │   ├── backup.py        # Photos, documents, logcat, APK backups
     │   ├── battery.py       # Battery diagnostics & temperature
+    │   ├── permissions.py   # Notifications, runtime permissions, AppOps
+    │   ├── screen_mirror.py # scrcpy mirroring & recording
     │   ├── security.py      # Security audit & policy checks
     │   ├── storage.py       # Storage analysis & cache cleaning
     │   └── ui_control.py    # Remote input simulation & screenshots
