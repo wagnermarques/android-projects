@@ -1,0 +1,40 @@
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+*.venv
+
+# Python Bytecode & Cache
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/*.so
+.Python
+build/
+dist/
+*.egg-info/
+
+# Android & Application Backups / Temp Outputs
+**/backups/
+**/*.mp4
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.apk
+**/*.log
+
+# IDEs & Code Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
+*~
+.project
+.pydevproject
+.settings/
+
+# OS Specific
+.DS_Store
+Thumbs.db
